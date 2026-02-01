@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>XSS Defense Playground (Safe)</title>
+  <style>
+    body { font-family: system-ui, Arial; max-width: 980px; margin: 24px auto; padding: 0 16px; }
+    textarea { width: 100%; min-height: 110px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .row { display: grid; gap: 14px; grid-template-columns: 1fr; }
+    @media (min-width: 900px){ .row { grid-template-columns: 1fr 1fr; } }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 14px; }
+    .muted { color: #666; font-size: 14px; }
+    .pill { display: inline-block; font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #f3f3f3; margin-left: 6px; }
+    .ok { background: #e8ffe8; border: 1px solid #b8efb8; }
+    .warn { background: #fff6e0; border: 1px solid #f0d59a; }
+    code { background: #f6f6f6; padding: 2px 6px; border-radius: 6px; }
+    iframe { width: 100%; height: 160px; border: 1px solid #ddd; border-radius: 10px; background: #fff; }
+    button { padding: 10px 12px; border-radius: 10px; border: 1px solid #ddd; background: #fff; cursor: pointer; }
+    button:hover { background: #f7f7f7; }
+    .grid2 { display: grid; gap: 10px; grid-template-columns: 1fr; }
+    @media (min-width: 700px){ .grid2 { grid-template-columns: 1fr 1fr; } }
+    .small { font-size: 13px; }
+    .dangerBox { padding: 10px; border-radius: 10px; border: 1px dashed #d8a; background: #fff7fb; }
+  </style>
+</head>
+
+<body>
+  <h1>XSS Defense Playground <span class="pill">Safe for GitHub Pages</span></h1>
+  <p class="muted">
+    This page will never execute user scripts. It demonstrates where XSS risks exist and how to defend:
+    <code>textContent</code>, context-aware escaping, URL allowlists, and sanitization concepts.
+  </p>
+
+  <div class="card">
+    <h3>Input</h3>
+    <p class="muted">
+      Paste anything here. Try strings that look like HTML or attributes. This lab will show how safe rendering differs by context.
+    </p>
+    <textarea id="userInput" placeholder="Type your test string here..."></textarea>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+      <button id="btnExample1">Load example: HTML looking text</button>
+      <button id="btnExample2">Load example: Attribute looking text</button>
+      <button id="btnExample3">Load example: URL looking text</button>
+      <button id="btnClear">Clear</button>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:14px;">
+    <div class="card">
+      <h3>1) Safe text rendering <span class="pill ok">Recommended</span></h3>
+      <p class="muted small">
+        Uses <code>textContent</code>. Browser treats input as text, not HTML.
+      </p>
+      <div id="safeText" class="dangerBox"></div>
+    </div>
+
+    <div class="card">
+      <h3>2) HTML context escaping <span class="pill ok">Defense</span></h3>
+      <p class="muted small">
+        If you must inject into HTML, you need escaping. This demo shows HTML-escaped output.
+      </p>
+      <div id="escapedHtml" class="dangerBox"></div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:14px;">
+    <div class="card">
+      <h3>3) Attribute context escaping <span class="pill ok">Defense</span></h3>
+      <p class="muted small">
+        Attribute contexts need their own escaping. Here we safely set an attribute via DOM APIs.
+      </p>
+      <div class="grid2">
+        <div class="dangerBox">
+          <div class="muted small">Safe DOM setAttribute result:</div>
+          <a id="safeAttrLink" href="#" target="_blank" rel="noopener noreferrer">Open link</a>
+        </div>
+        <div class="dangerBox">
+          <div class="muted small">Escaped preview (attribute-safe):</div>
+          <div id="escapedAttr"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>4) URL allowlist <span class="pill ok">Defense</span></h3>
+      <p class="muted small">
+        Never allow arbitrary URL schemes. This demo only allows <code>http</code> and <code>https</code>.
+      </p>
+      <div class="dangerBox">
+        <div class="muted small">Allowed URL (or blocked):</div>
+        <div id="urlDecision"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <h3>5) Sanitized HTML preview in a sandbox <span class="pill warn">Learning only</span></h3>
+    <p class="muted small">
+      This preview is inside a sandboxed iframe with scripts disabled, so input cannot execute JS.
+      In real apps, use a sanitizer library and a strict Content Security Policy.
+    </p>
+    <iframe id="preview"
+      sandbox=""
+      referrerpolicy="no-referrer"
+      title="sandboxed preview"></iframe>
+    <div class="muted small" style="margin-top:8px;">
+      Note: This lab does a very minimal "sanitization" to remove script-like tags for demonstration.
+      Production apps should use a proven sanitizer.
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <h3>What to learn from this page</h3>
+    <ul>
+      <li><b>Best sink for user input:</b> <code>textContent</code></li>
+      <li><b>If HTML is required:</b> escape or sanitize before inserting</li>
+      <li><b>Different contexts need different defenses:</b> HTML, attribute, URL, JS, CSS</li>
+      <li><b>URL schemes must be restricted:</b> only allow http/https unless you truly need more</li>
+      <li><b>Extra layer:</b> Content Security Policy helps limit damage if you miss something</li>
+    </ul>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(s) {
+      // Escapes for HTML text nodes
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function escapeAttr(s) {
+      // Simple attribute-safe escaping for previewing inside quotes
+      // In real code, prefer setting attributes via DOM APIs instead.
+      return escapeHtml(s).replaceAll("`", "&#96;");
+    }
+
+    function allowHttpHttpsUrl(input) {
+      try {
+        const u = new URL(input, location.origin);
+        if (u.protocol === "http:" || u.protocol === "https:") return u.toString();
+        return null;
+      } catch {
+        return null;
+      }
+    }
+
+    function minimalSanitizeForDemo(html) {
+      // Not production safe. Just removes obvious tags to demonstrate the concept.
+      // Real apps should use a well-tested sanitizer.
+      return String(html)
+        .replaceAll(/<\s*script[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi, "")
+        .replaceAll(/<\s*iframe[^>]*>[\s\S]*?<\s*\/\s*iframe\s*>/gi, "")
+        .replaceAll(/on\w+\s*=\s*(".*?"|'.*?'|[^\s>]+)/gi, ""); // strips inline handlers for demo
+    }
+
+    function render() {
+      const input = $("userInput").value;
+
+      // 1) safest: textContent
+      $("safeText").textContent = "Rendered as text: " + input;
+
+      // 2) escaped HTML preview (still inserted as text to avoid execution)
+      $("escapedHtml").textContent = "HTML-escaped: " + escapeHtml(input);
+
+      // 3) attribute: safe DOM setAttribute with URL allowlist
+      const allowed = allowHttpHttpsUrl(input);
+      $("safeAttrLink").setAttribute("href", allowed || "#");
+      $("safeAttrLink").textContent = allowed ? "Open allowed URL" : "Blocked or invalid URL";
+      $("escapedAttr").textContent = 'href="' + escapeAttr(input) + '"';
+
+      // 4) URL allowlist decision
+      $("urlDecision").textContent = allowed ? ("Allowed: " + allowed) : "Blocked (only http/https allowed)";
+
+      // 5) sandboxed preview (scripts disabled by sandbox="")
+      const sanitized = minimalSanitizeForDemo(input);
+      const doc = `
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>body{font-family:system-ui,Arial;padding:12px} .box{border:1px solid #ddd;border-radius:10px;padding:10px}</style>
+</head><body>
+  <div class="box">
+    <div><b>Sandbox preview:</b></div>
+    <div>${escapeHtml("Note: scripts disabled; demo sanitizer applied.")}</div>
+    <hr />
+    <div>${sanitized}</div>
+  </div>
+</body></html>`;
+      $("preview").srcdoc = doc;
+    }
+
+    $("userInput").addEventListener("input", render);
+
+    $("btnExample1").addEventListener("click", () => {
+      $("userInput").value = "<b>Hello</b> <i>world</i> <span title=\"x\">attribute</span>";
+      render();
+    });
+
+    $("btnExample2").addEventListener("click", () => {
+      $("userInput").value = "\" autofocus class='x' data-test='123'";
+      render();
+    });
+
+    $("btnExample3").addEventListener("click", () => {
+      $("userInput").value = "https://example.com/path?q=hello";
+      render();
+    });
+
+    $("btnClear").addEventListener("click", () => {
+      $("userInput").value = "";
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
