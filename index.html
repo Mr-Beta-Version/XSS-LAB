@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>XSS innerHTML Lab</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 30px;
+        }
+        input, button {
+            padding: 8px;
+            font-size: 16px;
+        }
+        #output {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #ccc;
+            min-height: 40px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>XSS Learning Lab</h2>
+<p>Enter your name:</p>
+
+<input type="text" id="nameInput" placeholder="Your name">
+<button onclick="showName()">Submit</button>
+
+<div id="output"></div>
+
+<script>
+function showName() {
+    const name = document.getElementById("nameInput").value;
+
+    // ❌ Vulnerable code (for learning only)
+    document.getElementById("output").innerHTML =
+        "Hello " + name;
+}
+</script>
+
+</body>
+</html>
